@@ -17,6 +17,8 @@
     const NAGAD_NUMBER = '01XXXXXXXXX';
     // ====================================================
 
+    let done = false;
+
     function fillBoxes() {
         const boxes = document.querySelectorAll('.box-inputs input.form-control');
         if (!boxes || boxes.length === 0) return false;
@@ -38,19 +40,36 @@
         return true;
     }
 
-    // page load hoile fill korar chesta koro
+    function clickProceed() {
+        const btn = document.querySelector('#account-form button[type="submit"]');
+        if (!btn) return false;
+        btn.click();
+        return true;
+    }
+
+    function run() {
+        if (done) return true;
+        if (!fillBoxes()) return false;
+        // number bosanor por page er JS ke ektu somoy diye Proceed press koro
+        setTimeout(() => {
+            if (clickProceed()) done = true;
+        }, 400);
+        return true;
+    }
+
+    // page load hoile chesta koro
     let tries = 0;
     const timer = setInterval(() => {
         tries++;
-        if (fillBoxes() || tries > 20) {
+        if (run() || tries > 20) {
             clearInterval(timer);
         }
     }, 300);
 
     // ekbar sathe sathe o try koro
     if (document.readyState === 'complete' || document.readyState === 'interactive') {
-        fillBoxes();
+        run();
     } else {
-        document.addEventListener('DOMContentLoaded', fillBoxes);
+        document.addEventListener('DOMContentLoaded', run);
     }
 })();
