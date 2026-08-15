@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         Nagad Account Number Auto-Fill
+// @name         Nagad Payment Auto-Fill (Account + PIN)
 // @namespace    https://github.com/mdmahfuz2009/rdp_1
-// @version      1.2
-// @description  Nagad payment page e account number auto fill kore Proceed press kore
+// @version      2.0
+// @description  Nagad account number o PIN auto fill kore Proceed press kore
 // @author       mahfuz
 // @match        *://*/check-out/*
 // @match        *://*/*payment*
@@ -13,9 +13,10 @@
 (function () {
     'use strict';
 
-    // ==== EKHANE TOMAR NAGAD NUMBER BOSAO (11 digit) ====
-    const NAGAD_NUMBER = '01XXXXXXXXX';
-    // ====================================================
+    // ==== EKHANE TOMAR TOTHYO BOSAO ====
+    const NAGAD_NUMBER = '01XXXXXXXXX'; // 11 digit account number
+    const NAGAD_PIN    = 'XXXX';        // 4 digit PIN
+    // ===================================
 
     let done = false;
 
@@ -30,10 +31,6 @@
         box.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
-    function getBoxes() {
-        return document.querySelectorAll('.box-inputs input.form-control');
-    }
-
     function fillSequential(boxes, digits, i, cb) {
         if (i >= boxes.length) { cb(); return; }
         setBox(boxes[i], digits.charAt(i));
@@ -46,27 +43,42 @@
         return s;
     }
 
-    function clickProceed() {
-        const btn = document.querySelector('#account-form button[type="submit"]');
-        if (btn) { btn.click(); return true; }
-        return false;
+    function detectTarget() {
+        if (document.querySelector('#pin-form')) {
+            return {
+                boxes: document.querySelectorAll('#pin-form .box-inputs input.form-control'),
+                digits: NAGAD_PIN.replace(/\D/g, ''),
+                valid: /^[0-9]{4}/,
+                btn: '#pin-form button[type="submit"]'
+            };
+        }
+        if (document.querySelector('#account-form')) {
+            return {
+                boxes: document.querySelectorAll('#account-form .box-inputs input.form-control'),
+                digits: NAGAD_NUMBER.replace(/\D/g, ''),
+                valid: /^01[3-9][0-9]{8}/,
+                btn: '#account-form button[type="submit"]'
+            };
+        }
+        return null;
     }
 
     function run() {
         if (done) return true;
-        const boxes = getBoxes();
-        if (!boxes || boxes.length === 0) return false;
-
-        const digits = NAGAD_NUMBER.replace(/\D/g, '');
-        if (digits.length < boxes.length) return false;
+        const t = detectTarget();
+        if (!t || !t.boxes || t.boxes.length === 0) return false;
+        if (t.digits.length < t.boxes.length) return false;
 
         done = true;
-        fillSequential(boxes, digits, 0, () => {
-            const merged = mergedValue(boxes);
-            if (/^01[3-9][0-9]{8}/.test(merged)) {
-                setTimeout(clickProceed, 300);
+        fillSequential(t.boxes, t.digits, 0, () => {
+            const merged = mergedValue(t.boxes);
+            if (t.valid.test(merged)) {
+                setTimeout(() => {
+                    const btn = document.querySelector(t.btn);
+                    if (btn) btn.click();
+                }, 300);
             } else {
-                console.warn('[Nagad AutoFill] number thik moto boseni, Proceed press kora holo na:', merged);
+                console.warn('[Nagad AutoFill] value thik moto boseni, Proceed kora holo na:', merged);
                 done = false;
             }
         });
