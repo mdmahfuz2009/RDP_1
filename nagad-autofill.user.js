@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Nagad Account Number Auto-Fill
 // @namespace    https://github.com/mdmahfuz2009/rdp_1
-// @version      1.0
-// @description  Nagad payment page e Nagad account number (11 digit) auto fill kore dey
+// @version      1.2
+// @description  Nagad payment page e account number auto fill kore Proceed press kore
 // @author       mahfuz
 // @match        *://*/check-out/*
 // @match        *://*/*payment*
@@ -19,54 +19,66 @@
 
     let done = false;
 
-    function fillBoxes() {
-        const boxes = document.querySelectorAll('.box-inputs input.form-control');
+    const nativeSetter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype, 'value'
+    ).set;
+
+    function setBox(box, val) {
+        box.focus();
+        nativeSetter.call(box, val);
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        box.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    function getBoxes() {
+        return document.querySelectorAll('.box-inputs input.form-control');
+    }
+
+    function fillSequential(boxes, digits, i, cb) {
+        if (i >= boxes.length) { cb(); return; }
+        setBox(boxes[i], digits.charAt(i));
+        setTimeout(() => fillSequential(boxes, digits, i + 1, cb), 60);
+    }
+
+    function mergedValue(boxes) {
+        let s = '';
+        boxes.forEach(b => s += (b.value || ''));
+        return s;
+    }
+
+    function clickProceed() {
+        const btn = document.querySelector('#account-form button[type="submit"]');
+        if (btn) { btn.click(); return true; }
+        return false;
+    }
+
+    function run() {
+        if (done) return true;
+        const boxes = getBoxes();
         if (!boxes || boxes.length === 0) return false;
 
         const digits = NAGAD_NUMBER.replace(/\D/g, '');
         if (digits.length < boxes.length) return false;
 
-        boxes.forEach((box, i) => {
-            const val = digits.charAt(i) || '';
-            // native value setter use kori jate framework/react thakle o kaj kore
-            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-            setter.call(box, val);
-            // event trigger kori jate page er JS bujhte pare
-            box.dispatchEvent(new Event('input', { bubbles: true }));
-            box.dispatchEvent(new Event('change', { bubbles: true }));
-            box.dispatchEvent(new Event('keyup', { bubbles: true }));
+        done = true;
+        fillSequential(boxes, digits, 0, () => {
+            const merged = mergedValue(boxes);
+            if (/^01[3-9][0-9]{8}/.test(merged)) {
+                setTimeout(clickProceed, 300);
+            } else {
+                console.warn('[Nagad AutoFill] number thik moto boseni, Proceed press kora holo na:', merged);
+                done = false;
+            }
         });
-
         return true;
     }
 
-    function clickProceed() {
-        const btn = document.querySelector('#account-form button[type="submit"]');
-        if (!btn) return false;
-        btn.click();
-        return true;
-    }
-
-    function run() {
-        if (done) return true;
-        if (!fillBoxes()) return false;
-        // number bosanor por page er JS ke ektu somoy diye Proceed press koro
-        setTimeout(() => {
-            if (clickProceed()) done = true;
-        }, 400);
-        return true;
-    }
-
-    // page load hoile chesta koro
     let tries = 0;
     const timer = setInterval(() => {
         tries++;
-        if (run() || tries > 20) {
-            clearInterval(timer);
-        }
+        if (run() || tries > 30) clearInterval(timer);
     }, 300);
 
-    // ekbar sathe sathe o try koro
     if (document.readyState === 'complete' || document.readyState === 'interactive') {
         run();
     } else {
